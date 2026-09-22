@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Contractwijziging Matrixvergelijk</title>
+  <title>Contractwijziging Matrixcontrole</title>
   <link rel="icon" href="logo-traxall.png">
   <style>
     :root{--blue:#213153;--blue-dark:#18243d;--soft:#f8faff;--line:#cfd6e4;--green:#16875d;--orange:#f59e0b;--red:#b42318;--ink:#202633}
@@ -11,65 +11,91 @@
     body{padding:30px 20px}.wrapper{display:flex;flex-direction:column;gap:20px;width:100%;max-width:1400px;margin:auto}
     .box{padding:20px;background:#fff;border-radius:10px;box-shadow:2px 2px 10px #0003}.brand{display:grid;grid-template-columns:220px 1fr 220px;align-items:center;gap:20px}
     .brand img{max-width:200px;max-height:90px;object-fit:contain}.brand-spacer{width:200px}h1,h2,h3{margin:0;color:var(--blue)}h1{text-align:center;font-size:28px}
-    .work-grid{display:grid;grid-template-columns:minmax(270px,340px) minmax(420px,1fr) minmax(300px,380px);gap:20px}.panel{display:flex;flex-direction:column;gap:12px}
-    .dropzone{display:flex;min-height:240px;padding:22px;flex-direction:column;align-items:center;justify-content:center;text-align:center;border:2px dashed var(--line);border-radius:10px;background:var(--soft);cursor:pointer}
+    .work-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;align-items:stretch}.work-grid>.work-card{height:100%}.panel{display:flex;flex-direction:column;gap:12px}.work-card{padding:18px;background:#fff;border-radius:10px;box-shadow:2px 2px 10px #0003;min-width:0}.work-card h2{font-size:20px}.compare-stack{display:grid;grid-template-columns:1fr;gap:7px}.compare-stack .card{padding:7px 12px;display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:0}.compare-stack .card strong{margin-bottom:4px}.compare-stack .card span{font-size:18px}.comparison-status{height:52px;min-height:52px;max-height:52px;padding:8px 10px;margin-top:0;font-size:13px;line-height:1.2;overflow:hidden;border-radius:8px}.alignment-spacer{height:46px;flex:0 0 46px}.source-switch{display:grid;grid-template-columns:1fr 1fr;gap:4px;padding:4px;background:#edf1f6;border-radius:8px}.source-switch button{min-height:38px;padding:6px 10px;background:transparent;color:var(--blue);font-size:14px}.source-switch button.active{background:var(--blue);color:#fff}.source-panel{display:none;flex-direction:column;gap:10px;flex:0 0 auto}.source-panel.active{display:flex}.manual-matrix-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;height:210px}.manual-matrix-grid .source-card{height:210px}.contract-grid{height:210px}.contract-grid .contract-card{height:210px}.compare-stack{height:210px;grid-template-rows:repeat(4,1fr)}.source-card{padding:12px;border:1px solid var(--line);border-radius:8px;background:var(--soft)}.source-card h3{margin-bottom:10px;font-size:15px}.source-actions{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:auto}
+    .dropzone{display:flex;min-height:0;height:210px;padding:22px;flex-direction:column;align-items:center;justify-content:center;text-align:center;border:2px dashed var(--line);border-radius:10px;background:var(--soft);cursor:pointer}
     .dropzone.drag{border-color:var(--orange);background:#fff8e8}.dropzone strong{color:var(--blue);font-size:18px}.dropzone small{margin-top:8px;color:#667085;line-height:1.5}.file-name{margin-top:12px;font-size:13px;font-weight:bold;word-break:break-word}
     input[type=file]{display:none}.field{display:flex;flex-direction:column;gap:6px}.field label{color:var(--blue);font-size:13px;font-weight:bold}.field input,.field select{width:100%;height:48px;padding:0 12px;border:1px solid var(--line);border-radius:7px;background:#fff;font-size:16px}
     .field input:focus,.field select:focus{outline:2px solid #f59e0b55;border-color:var(--orange)}.field-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}.field-grid .wide{grid-column:1/-1}.contract-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}.contract-card{padding:12px;border:1px solid var(--line);border-radius:8px;background:var(--soft)}.contract-card h3{margin-bottom:10px;font-size:15px}.compact-fields{display:grid;gap:8px}.compact-fields .field{gap:4px}.compact-fields .field input{height:40px;font-size:14px}
     button{width:100%;min-height:52px;padding:10px 18px;border:0;border-radius:8px;color:#fff;background:var(--blue);font-size:16px;font-weight:700;cursor:pointer}button:hover:not(:disabled){background:var(--blue-dark)}button:disabled{background:#c7cbd3;cursor:not-allowed}
-    #analyzeButton{color:var(--blue);background:var(--orange)}#analyzeButton:hover:not(:disabled){background:#e58e00}#compareButton{background:var(--green)}
+    #analyzeButton,#clearButton,#compareButton{height:52px;min-height:52px;max-height:52px}#analyzeButton{color:var(--blue);background:var(--orange)}#analyzeButton:hover:not(:disabled){background:#e58e00}#compareButton{background:var(--green)}
     .status{display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:100px;padding:12px 15px;text-align:center;white-space:pre-line;line-height:1.35;border-radius:8px}.info{background:#edf2f8;border:1px solid var(--line)}.success{color:#0d6745;background:#e9f8f1;border:1px solid #b9e7d3;font-weight:bold}.warning{color:#765000;background:#fff7e3;border:1px solid #efd38d}.error{color:#84291f;background:#fff0ee;border:1px solid #ecc0ba}
     .progress{display:none}.progress.show{display:block}.progress-text{margin-bottom:6px;color:#555;font-size:12px}.progress-track{height:9px;overflow:hidden;background:#e4e8ef;border-radius:10px}.progress-bar{width:0;height:100%;background:var(--blue)}
-    .result-box{display:none}.result-box.show{display:block}.cards{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-top:14px}.card{padding:16px;text-align:center;border:1px solid var(--line);border-radius:8px;background:var(--soft)}.card strong{display:block;margin-bottom:8px;color:var(--blue);font-size:12px}.card span{font-size:22px;font-weight:bold}.match{color:var(--green)}.mismatch{color:var(--red)}
+    .result-box{display:block}.cards{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-top:14px}.card{padding:16px;text-align:center;border:1px solid var(--line);border-radius:8px;background:var(--soft)}.card strong{display:block;margin-bottom:8px;color:var(--blue);font-size:12px}.card span{font-size:22px;font-weight:bold}.match{color:var(--green)}.mismatch{color:var(--red)}
     .details{margin-top:14px;padding:14px;border-left:5px solid var(--blue);border-radius:6px;background:#f7f9fc;line-height:1.55}.matrix-section{display:none}.matrix-section.show{display:block}.section-head{display:flex;align-items:center;justify-content:space-between;gap:14px;margin-bottom:12px}.muted{color:#667085;font-size:13px;line-height:1.5}
     .table-wrapper{max-height:520px;overflow:auto;border:1px solid var(--line);border-radius:8px}table{width:100%;border-collapse:collapse;font-size:13px}th{position:sticky;top:0;z-index:1;padding:10px 8px;color:#fff;background:var(--blue);text-align:center}td{padding:7px;border:1px solid #e1e5ec;text-align:right;white-space:nowrap}td:first-child{text-align:center;font-weight:bold;background:#f5f7fa}td.selected{background:#fff0c7!important;box-shadow:inset 0 0 0 2px var(--orange)}td.old-selection::after{content:" OUD";color:#765000;font-size:10px;font-weight:bold}td.new-selection::after{content:" NIEUW";color:#0d6745;font-size:10px;font-weight:bold}
     .manual{margin-top:14px;padding:14px;border:1px solid var(--line);border-radius:8px;background:var(--soft)}.manual textarea{width:100%;min-height:110px;padding:10px;border:1px solid var(--line);border-radius:6px;font:13px/1.5 Consolas,monospace;resize:vertical}
-    footer{color:#fffc;text-align:center;font-size:12px}@media(max-width:1050px){.work-grid{grid-template-columns:1fr}.cards{grid-template-columns:1fr 1fr}}@media(max-width:650px){body{padding:15px 10px}.brand{grid-template-columns:1fr;justify-items:center}.brand-spacer{display:none}.field-grid,.cards,.contract-grid{grid-template-columns:1fr}.field-grid .wide{grid-column:auto}.section-head{align-items:flex-start;flex-direction:column}}
+    footer{color:#fffc;text-align:center;font-size:12px}@media(max-width:1100px){.work-grid{grid-template-columns:1fr}.alignment-spacer{display:none}.manual-matrix-grid{grid-template-columns:1fr;height:auto}.manual-matrix-grid .source-card,.contract-grid,.contract-grid .contract-card,.compare-stack{height:auto}.dropzone{height:220px}}@media(max-width:650px){body{padding:15px 10px}.brand{grid-template-columns:1fr;justify-items:center}.brand-spacer{display:none}.field-grid,.cards,.contract-grid{grid-template-columns:1fr}.field-grid .wide{grid-column:auto}.section-head{align-items:flex-start;flex-direction:column}}
   </style>
 </head>
 <body>
 <div class="wrapper">
-  <section class="box brand"><img src="logo-traxall.png" alt="TraXall"><h1>Contractwijziging Matrixvergelijk</h1><div class="brand-spacer"></div></section>
-  <section class="box"><div class="work-grid">
-    <div class="panel">
-      <label class="dropzone" id="dropzone" for="pdfInput"><strong>Raster/matrix PDF uploaden</strong><small>Klik hier of sleep een PDF naar dit vak.<br>De verwerking gebeurt lokaal in de browser.</small><span class="file-name" id="fileName">Nog geen bestand geselecteerd</span></label>
-      <input id="pdfInput" type="file" accept="application/pdf,.pdf">
-      <button id="analyzeButton" disabled>PDF analyseren</button><button id="clearButton">Wissen</button>
-      <div id="progress" class="progress"><div id="progressText" class="progress-text"></div><div class="progress-track"><div id="progressBar" class="progress-bar"></div></div></div>
-    </div>
-    <div class="panel">
+  <section class="box brand"><img src="logo-traxall.png" alt="TraXall"><h1>Contractwijziging Matrixcontrole</h1><div class="brand-spacer"></div></section>
+  <section class="work-grid">
+    <section class="work-card panel">
+      <h2>Brondata</h2>
+      <div class="source-switch" role="group" aria-label="Brondata kiezen">
+        <button id="pdfModeButton" type="button" class="active">PDF upload</button>
+        <button id="manualModeButton" type="button">Handmatig</button>
+      </div>
+      <div id="pdfSourcePanel" class="source-panel active">
+        <label class="dropzone" id="dropzone" for="pdfInput"><strong>Raster/Matrix PDF uploaden</strong><small>Klik hier of sleep een PDF naar dit vak.<br>De verwerking gebeurt lokaal in de browser.</small><span class="file-name" id="fileName">Nog geen bestand geselecteerd</span></label>
+        <input id="pdfInput" type="file" accept="application/pdf,.pdf">
+        <div class="source-actions"><button id="analyzeButton" disabled>PDF analyseren</button><button id="clearButton">Wissen</button></div>
+        <div id="progress" class="progress"><div id="progressText" class="progress-text"></div><div class="progress-track"><div id="progressBar" class="progress-bar"></div></div></div>
+      </div>
+      <div id="manualSourcePanel" class="source-panel">
+        <div class="manual-matrix-grid">
+          <section class="source-card"><h3>Matrix oud</h3><div class="compact-fields">
+            <div class="field"><label for="manualOldMatrixPrice">Leasetarief</label><input id="manualOldMatrixPrice" inputmode="decimal" autocomplete="off"></div>
+            <div class="field"><label for="manualOldMileage">Jaarkilometrage</label><input id="manualOldMileage" type="number" min="0" step="1" inputmode="numeric" autocomplete="off"></div>
+            <div class="field"><label for="manualOldTerm">Looptijd in maanden</label><input id="manualOldTerm" type="number" min="0" step="1" inputmode="numeric" autocomplete="off"></div>
+          </div></section>
+          <section class="source-card"><h3>Matrix nieuw</h3><div class="compact-fields">
+            <div class="field"><label for="manualNewMatrixPrice">Leasetarief</label><input id="manualNewMatrixPrice" inputmode="decimal" autocomplete="off"></div>
+            <div class="field"><label for="manualNewMileage">Jaarkilometrage</label><input id="manualNewMileage" type="number" min="0" step="1" inputmode="numeric" autocomplete="off"></div>
+            <div class="field"><label for="manualNewTerm">Looptijd in maanden</label><input id="manualNewTerm" type="number" min="0" step="1" inputmode="numeric" autocomplete="off"></div>
+          </div></section>
+        </div>
+      </div>
+    </section>
+    <section class="work-card panel">
       <h2>Contractwijziging</h2>
+      <div class="alignment-spacer" aria-hidden="true"></div>
       <div class="contract-grid">
-        <section class="contract-card">
-          <h3>Oude contractsituatie</h3>
-          <div class="compact-fields">
-            <div class="field"><label for="oldLeasePrice">Oud leasetarief excl. btw en brandstof</label><input id="oldLeasePrice" inputmode="decimal" autocomplete="off"></div>
-            <div class="field"><label for="oldAnnualMileage">Oud jaarkilometrage</label><input id="oldAnnualMileage" type="number" min="0" step="5000" inputmode="numeric" autocomplete="off"></div>
-            <div class="field"><label for="oldTerm">Oude looptijd in maanden</label><input id="oldTerm" type="number" min="0" step="6" inputmode="numeric" autocomplete="off"></div>
-          </div>
-        </section>
-        <section class="contract-card">
-          <h3>Nieuwe contractsituatie</h3>
-          <div class="compact-fields">
-            <div class="field"><label for="newLeasePrice">Nieuw leasetarief excl. btw en brandstof</label><input id="newLeasePrice" inputmode="decimal" autocomplete="off"></div>
-            <div class="field"><label for="newAnnualMileage">Nieuw jaarkilometrage</label><input id="newAnnualMileage" type="number" min="0" step="5000" inputmode="numeric" autocomplete="off"></div>
-            <div class="field"><label for="newTerm">Nieuwe looptijd in maanden</label><input id="newTerm" type="number" min="0" step="6" inputmode="numeric" autocomplete="off"></div>
-          </div>
-        </section>
+        <section class="contract-card"><h3>Oud contract</h3><div class="compact-fields">
+          <div class="field"><label for="oldLeasePrice">Leasetarief</label><input id="oldLeasePrice" inputmode="decimal" autocomplete="off"></div>
+          <div class="field"><label for="oldAnnualMileage">Jaarkilometrage</label><input id="oldAnnualMileage" type="number" min="0" step="1" inputmode="numeric" autocomplete="off"></div>
+          <div class="field"><label for="oldTerm">Looptijd in maanden</label><input id="oldTerm" type="number" min="0" step="1" inputmode="numeric" autocomplete="off"></div>
+        </div></section>
+        <section class="contract-card"><h3>Nieuw contract</h3><div class="compact-fields">
+          <div class="field"><label for="newLeasePrice">Leasetarief</label><input id="newLeasePrice" inputmode="decimal" autocomplete="off"></div>
+          <div class="field"><label for="newAnnualMileage">Jaarkilometrage</label><input id="newAnnualMileage" type="number" min="0" step="1" inputmode="numeric" autocomplete="off"></div>
+          <div class="field"><label for="newTerm">Looptijd in maanden</label><input id="newTerm" type="number" min="0" step="1" inputmode="numeric" autocomplete="off"></div>
+        </div></section>
       </div>
       <button id="compareButton" disabled>Contractwijziging vergelijken</button>
-      <div class="muted">De matrix bepaalt het bedragverschil tussen de oude en nieuwe contractsituatie. Tussenliggende kilometrages en looptijden worden lineair berekend. Een resterend verschil tot en met € 0,50 wordt als conform beschouwd.</div>
-    </div>
-    <div class="panel"><h2>Status</h2><div id="statusBox" class="status info">Upload een raster/matrix PDF en klik op PDF analyseren.</div></div>
-  </div></section>
-  <section id="resultBox" class="box result-box"><div class="section-head"><h2>Vergelijkingsresultaat</h2><strong id="verdict"></strong></div><div class="cards"><div class="card"><strong>VERSCHIL VOLGENS MATRIX</strong><span id="matrixChangeValue">-</span></div><div class="card"><strong>WERKELIJK TARIEFVERSCHIL</strong><span id="actualChangeValue">-</span></div><div class="card"><strong>VERWACHT NIEUW TARIEF</strong><span id="expectedValue">-</span></div><div class="card"><strong>RESTERENDE AFWIJKING</strong><span id="differenceValue">-</span></div></div><div id="resultDetails" class="details"></div></section>
-  <section id="matrixSection" class="box matrix-section"><div class="section-head"><div><h2>Herkende matrix</h2><div id="matrixInfo" class="muted"></div></div><button id="toggleManual" style="width:auto;min-height:42px">Matrix handmatig corrigeren</button></div><div class="table-wrapper"><table><thead id="matrixHead"></thead><tbody id="matrixBody"></tbody></table></div><div id="manualBox" class="manual" hidden><h3>Handmatige matrixinvoer</h3><p class="muted">Gebruik één regel per combinatie: looptijd;jaarkilometrage;bedrag. Voorbeeld: 48;25000;886,31</p><textarea id="manualInput"></textarea><button id="applyManual" style="margin-top:10px">Handmatige matrix toepassen</button></div></section>
-  <footer>Vergelijking op basis van de geüploade matrix. Controleer bij twijfel altijd de originele PDF.</footer>
+    </section>
+    <section class="work-card panel">
+      <h2>Vergelijking</h2>
+      <div class="alignment-spacer" aria-hidden="true"></div>
+      <div class="compare-stack">
+        <div class="card"><strong>VERSCHIL VOLGENS MATRIX</strong><span id="matrixChangeValue">-</span></div>
+        <div class="card"><strong>WERKELIJK TARIEFVERSCHIL</strong><span id="actualChangeValue">-</span></div>
+        <div class="card"><strong>VERWACHT NIEUW TARIEF</strong><span id="expectedValue">-</span></div>
+        <div class="card"><strong>RESTERENDE AFWIJKING</strong><span id="differenceValue">-</span></div>
+      </div>
+      <div id="statusBox" class="status info comparison-status">Wachten op data</div>
+    </section>
+  </section>
+  <section id="matrixSection" class="box matrix-section">
+    <div class="section-head"><h2>Herkende matrix</h2></div>
+    <div class="table-wrapper"><table><thead id="matrixHead"></thead><tbody id="matrixBody"></tbody></table></div>
+  </section>
 </div>
 <script type="module">
   import * as pdfjsLib from "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/4.10.38/pdf.min.mjs";
   pdfjsLib.GlobalWorkerOptions.workerSrc="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/4.10.38/pdf.worker.min.mjs";
-  const $=id=>document.getElementById(id); let file=null, matrix=[], sourceInfo="";
+  const $=id=>document.getElementById(id); let file=null, matrix=[], sourceMode="pdf";
   const money=new Intl.NumberFormat("nl-NL",{style:"currency",currency:"EUR",minimumFractionDigits:2,maximumFractionDigits:2});
   const pct=new Intl.NumberFormat("nl-NL",{minimumFractionDigits:2,maximumFractionDigits:2});
   function setStatus(text,type="info"){$("statusBox").className=`status ${type}`;$('statusBox').textContent=text}
@@ -94,7 +120,7 @@
     const unique=new Map();for(const r of candidates){const key=[r.termMin,r.termMax,r.mileageMin,r.mileageMax].join("|");if(!unique.has(key))unique.set(key,r)}
     return{rows:[...unique.values()],company};
   }
-  function renderMatrix(){if(!matrix.length)return;const terms=[...new Map(matrix.map(r=>[`${r.termMin}-${r.termMax}`,{min:r.termMin,max:r.termMax}])).values()].sort((a,b)=>a.min-b.min);const miles=[...new Map(matrix.map(r=>[`${r.mileageMin}-${r.mileageMax}`,{min:r.mileageMin,max:r.mileageMax}])).values()].sort((a,b)=>a.min-b.min);$("matrixHead").innerHTML=`<tr><th>Jaarkilometrage</th>${terms.map(t=>`<th>${t.min===t.max?t.min:`${t.min}-${t.max}`} mnd</th>`).join("")}</tr>`;$("matrixBody").innerHTML=miles.map(m=>`<tr><td>${m.min===m.max?m.min.toLocaleString("nl-NL"):`${m.min.toLocaleString("nl-NL")}-${m.max.toLocaleString("nl-NL")}`}</td>${terms.map(t=>{const r=matrix.find(x=>x.termMin===t.min&&x.termMax===t.max&&x.mileageMin===m.min&&x.mileageMax===m.max);return `<td data-term="${t.min}-${t.max}" data-mile="${m.min}-${m.max}">${r?money.format(r.price):""}</td>`}).join("")}</tr>`).join("");$("matrixSection").classList.add("show");$("matrixInfo").textContent=`${sourceInfo}. ${matrix.length} tariefcombinaties herkend.`;$("compareButton").disabled=false}
+  function renderMatrix(){if(!matrix.length)return;const terms=[...new Map(matrix.map(r=>[`${r.termMin}-${r.termMax}`,{min:r.termMin,max:r.termMax}])).values()].sort((a,b)=>a.min-b.min);const miles=[...new Map(matrix.map(r=>[`${r.mileageMin}-${r.mileageMax}`,{min:r.mileageMin,max:r.mileageMax}])).values()].sort((a,b)=>a.min-b.min);$("matrixHead").innerHTML=`<tr><th>Jaarkilometrage</th>${terms.map(t=>`<th>${t.min===t.max?t.min:`${t.min}-${t.max}`} mnd</th>`).join("")}</tr>`;$("matrixBody").innerHTML=miles.map(m=>`<tr><td>${m.min===m.max?m.min.toLocaleString("nl-NL"):`${m.min.toLocaleString("nl-NL")}-${m.max.toLocaleString("nl-NL")}`}</td>${terms.map(t=>{const r=matrix.find(x=>x.termMin===t.min&&x.termMax===t.max&&x.mileageMin===m.min&&x.mileageMax===m.max);return `<td data-term="${t.min}-${t.max}" data-mile="${m.min}-${m.max}">${r?money.format(r.price):""}</td>`}).join("")}</tr>`).join("");$("matrixSection").classList.add("show");}
   function axisValues(field){return [...new Set(matrix.map(r=>r[field]))].filter(Number.isFinite).sort((a,b)=>a-b)}
   function bracket(values,target){if(!values.length)return null;if(values.length===1)return[values[0],values[0]];if(target<=values[0])return[values[0],values[1]];if(target>=values.at(-1))return[values.at(-2),values.at(-1)];for(let i=0;i<values.length-1;i++){if(target>=values[i]&&target<=values[i+1])return[values[i],values[i+1]]}return null}
   function interpolate(x,x1,x2,y1,y2){return x1===x2?y1:y1+(x-x1)*(y2-y1)/(x2-x1)}
@@ -114,31 +140,31 @@
   function signedMoney(value){return`${value>0?"+":""}${money.format(value)}`}
   function compare(){
     document.querySelectorAll("td.selected").forEach(c=>c.classList.remove("selected","old-selection","new-selection"));
-    const oldLease=num($("oldLeasePrice").value),oldMileage=integer($("oldAnnualMileage").value),oldTerm=integer($("oldTerm").value);
-    const newLease=num($("newLeasePrice").value),newMileage=integer($("newAnnualMileage").value),newTerm=integer($("newTerm").value);
-    if(!validPrice(oldLease)||!validPrice(newLease)||![oldMileage,oldTerm,newMileage,newTerm].every(Number.isFinite)){setStatus("Vul voor de oude en nieuwe situatie alle velden correct in.","warning");return}
-    if(oldMileage===newMileage&&oldTerm===newTerm){setStatus("Het jaarkilometrage en de looptijd zijn niet gewijzigd.","warning");return}
-    const oldRate=theoreticalRate(oldTerm,oldMileage),newRate=theoreticalRate(newTerm,newMileage);
-    if(!oldRate||!newRate){setStatus("Onvoldoende omliggende matrixpunten om de oude of nieuwe theoretische prijs te berekenen.","warning");return}
-    const matrixDifference=newRate.price-oldRate.price;
-    const actualDifference=newLease-oldLease;
-    const expectedNew=oldLease+matrixDifference;
-    const residual=actualDifference-matrixDifference;
-    const ok=Math.abs(residual)<=0.5;
-    $("matrixChangeValue").textContent=signedMoney(matrixDifference);
-    $("actualChangeValue").textContent=signedMoney(actualDifference);
-    $("expectedValue").textContent=money.format(expectedNew);
-    $("differenceValue").textContent=signedMoney(residual);
-    $("verdict").textContent=ok?"CONFORM MATRIX":"AFWIJKING GEVONDEN";
-    $("verdict").className=ok?"match":"mismatch";$("differenceValue").className=ok?"match":"mismatch";
-    $("resultDetails").innerHTML=`Oude theoretische matrixprijs: <strong>${money.format(oldRate.price)}</strong> voor ${oldMileage.toLocaleString("nl-NL")} km en ${oldTerm} maanden (${oldRate.method}).<br>Nieuwe theoretische matrixprijs: <strong>${money.format(newRate.price)}</strong> voor ${newMileage.toLocaleString("nl-NL")} km en ${newTerm} maanden (${newRate.method}).<br>Verschil volgens matrix: <strong>${signedMoney(matrixDifference)}</strong>. Werkelijk verschil tussen de leasetarieven: <strong>${signedMoney(actualDifference)}</strong>.<br>${ok?"De verschillen zijn gelijk binnen de tolerantie van € 0,50.":`Resterende afwijking: <strong>${money.format(Math.abs(residual))} ${residual>0?"naar boven":"naar beneden"}</strong>.`}`;
-    $("resultBox").classList.add("show");markRows(oldRate,"old-selection");markRows(newRate,"new-selection");setStatus(ok?"De contractwijziging is conform de matrix.":"De contractwijziging wijkt af van de matrix.",ok?"success":"warning")
+    const oldLease=num($("oldLeasePrice").value),newLease=num($("newLeasePrice").value);
+    if(!validPrice(oldLease)||!validPrice(newLease)){setStatus("Vul contracttarieven in","warning");return}
+    let oldRate,newRate,usingManual=sourceMode==="manual";
+    if(usingManual){
+      const manualOld=num($("manualOldMatrixPrice").value),manualNew=num($("manualNewMatrixPrice").value);
+      if(!validPrice(manualOld)||!validPrice(manualNew)){setStatus("Vul matrixprijzen in","warning");return}
+      oldRate={price:manualOld,rows:[]};newRate={price:manualNew,rows:[]};
+    }else{
+      if(!matrix.length){setStatus("Analyseer eerst de PDF","warning");return}
+      const oldMileage=integer($("oldAnnualMileage").value),oldTerm=integer($("oldTerm").value),newMileage=integer($("newAnnualMileage").value),newTerm=integer($("newTerm").value);
+      if(![oldMileage,oldTerm,newMileage,newTerm].every(Number.isFinite)){setStatus("Vul km en looptijd in","warning");return}
+      oldRate=theoreticalRate(oldTerm,oldMileage);newRate=theoreticalRate(newTerm,newMileage);
+      if(!oldRate||!newRate){setStatus("Geen matrixpunten gevonden","warning");return}
+    }
+    const matrixDifference=newRate.price-oldRate.price,actualDifference=newLease-oldLease,expectedNew=oldLease+matrixDifference,residual=actualDifference-matrixDifference,ok=Math.abs(residual)<=0.5;
+    $("matrixChangeValue").textContent=signedMoney(matrixDifference);$("actualChangeValue").textContent=signedMoney(actualDifference);$("expectedValue").textContent=money.format(expectedNew);$("differenceValue").textContent=signedMoney(residual);$("differenceValue").className=ok?"match":"mismatch";
+    if(!usingManual){markRows(oldRate,"old-selection");markRows(newRate,"new-selection")}
+    setStatus(ok?"Conform matrix":"Afwijking gevonden",ok?"success":"warning")
   }
-  async function analyze(){if(!file)return;try{$("analyzeButton").disabled=true;$("compareButton").disabled=true;$("resultBox").classList.remove("show");progress(true,5,"PDF openen...");const pages=await extractPdf(file);progress(true,85,"Matrix herkennen...");const parsed=parseMatrix(pages);matrix=parsed.rows;sourceInfo=`${parsed.company} - ${file.name}`;if(!matrix.length)throw new Error("Geen betrouwbare matrix herkend. Gebruik eventueel de handmatige matrixinvoer.");renderMatrix();progress(false);setStatus(`Matrix herkend voor ${parsed.company}.\nControleer de tabel en voer de contractwijziging in.`,"success")}catch(e){console.error(e);matrix=[];$("matrixSection").classList.add("show");$("matrixInfo").textContent=`${file.name}. Automatische herkenning is niet gelukt.`;$("manualBox").hidden=false;progress(false);setStatus(`${e.message}\nJe kunt de relevante matrixregels handmatig invoeren.`,"warning")}finally{$("analyzeButton").disabled=false}}
-  function selectFile(f){if(!f||f.type!=="application/pdf"&&!f.name.toLowerCase().endsWith(".pdf")){setStatus("Selecteer een geldig PDF-bestand.","error");return}file=f;$("fileName").textContent=f.name;$("analyzeButton").disabled=false;setStatus("PDF geselecteerd. Klik op PDF analyseren.","info")}
+  async function analyze(){if(!file)return;try{$("analyzeButton").disabled=true;progress(true,5,"PDF openen...");const pages=await extractPdf(file);progress(true,85,"Matrix herkennen...");const parsed=parseMatrix(pages);matrix=parsed.rows;if(!matrix.length)throw new Error("Matrix niet herkend");renderMatrix();$("compareButton").disabled=false;progress(false);setStatus("Matrix herkend","success")}catch(e){console.error(e);matrix=[];$("matrixSection").classList.remove("show");progress(false);setStatus("Matrix niet herkend","warning")}finally{$("analyzeButton").disabled=false}}
+  function selectFile(f){if(!f||f.type!=="application/pdf"&&!f.name.toLowerCase().endsWith(".pdf")){setStatus("Selecteer een geldige PDF","error");return}file=f;$("fileName").textContent=f.name;$("analyzeButton").disabled=false;setStatus("PDF geselecteerd","info")}
+  function setSourceMode(mode){sourceMode=mode;const pdfMode=mode==="pdf";$("pdfModeButton").classList.toggle("active",pdfMode);$("manualModeButton").classList.toggle("active",!pdfMode);$("pdfSourcePanel").classList.toggle("active",pdfMode);$("manualSourcePanel").classList.toggle("active",!pdfMode);$("compareButton").disabled=pdfMode?!matrix.length:false;setStatus(pdfMode?(matrix.length?"Matrix gereed":"Wachten op PDF"):"Handmatige invoer","info")}
+  $("pdfModeButton").onclick=()=>setSourceMode("pdf");$("manualModeButton").onclick=()=>setSourceMode("manual");
   document.addEventListener("dragover",e=>e.preventDefault());document.addEventListener("drop",e=>e.preventDefault());$("pdfInput").onchange=e=>selectFile(e.target.files[0]);$("dropzone").ondragover=e=>{e.preventDefault();$("dropzone").classList.add("drag")};$("dropzone").ondragleave=()=>$("dropzone").classList.remove("drag");$("dropzone").ondrop=e=>{e.preventDefault();$("dropzone").classList.remove("drag");selectFile(e.dataTransfer.files[0])};$("analyzeButton").onclick=analyze;$("compareButton").onclick=compare;
-  $("toggleManual").onclick=()=>{$("manualBox").hidden=!$("manualBox").hidden};$("applyManual").onclick=()=>{const rows=[];for(const line of $("manualInput").value.split(/\r?\n/)){if(!line.trim())continue;const [t,m,p]=line.split(/[;\t]/);const tr=parseRange(t),mr=parseRange(m),price=num(p);if(tr&&mr&&validPrice(price))rows.push({termMin:tr.min,termMax:tr.max,mileageMin:mr.min,mileageMax:mr.max,price,kind:"manual"})}if(!rows.length)return setStatus("Geen geldige handmatige matrixregels gevonden.","warning");matrix=rows;sourceInfo=`Handmatige matrix - ${file?.name||"zonder PDF"}`;renderMatrix();setStatus("Handmatige matrix toegepast.","success")};
-  $("clearButton").onclick=()=>{file=null;matrix=[];$("pdfInput").value="";$("fileName").textContent="Nog geen bestand geselecteerd";["oldLeasePrice","oldAnnualMileage","oldTerm","newLeasePrice","newAnnualMileage","newTerm","manualInput"].forEach(id=>$(id).value="");$("analyzeButton").disabled=true;$("compareButton").disabled=true;$("resultBox").classList.remove("show");$("matrixSection").classList.remove("show");progress(false);setStatus("Upload een raster/matrix PDF en klik op PDF analyseren.","info")};
+  $("clearButton").onclick=()=>{file=null;matrix=[];$("pdfInput").value="";$("fileName").textContent="Nog geen bestand geselecteerd";["oldLeasePrice","oldAnnualMileage","oldTerm","newLeasePrice","newAnnualMileage","newTerm","manualOldMatrixPrice","manualOldMileage","manualOldTerm","manualNewMatrixPrice","manualNewMileage","manualNewTerm"].forEach(id=>$(id).value="");$("analyzeButton").disabled=true;$("compareButton").disabled=sourceMode==="pdf";["matrixChangeValue","actualChangeValue","expectedValue","differenceValue"].forEach(id=>$(id).textContent="-");$("matrixSection").classList.remove("show");progress(false);setStatus(sourceMode==="pdf"?"Wachten op PDF":"Handmatige invoer","info")};
 </script>
 </body>
 </html>
