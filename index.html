@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Contractwijziging Matrixcontrole</title>
   <link rel="icon" href="logo-traxall.png">
+  <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
   <style>
     :root{--blue:#213153;--blue-dark:#18243d;--soft:#f8faff;--line:#cfd6e4;--green:#16875d;--orange:#f59e0b;--red:#b42318;--ink:#202633}
     *{box-sizing:border-box} html,body{min-height:100%;margin:0;font-family:Arial,sans-serif;color:var(--ink);background:var(--blue)}
@@ -105,20 +106,294 @@
   function cleanToken(s){return String(s).replace(/[€*]/g,"").trim()}
   function validPrice(n){return Number.isFinite(n)&&n>=50&&n<=10000}
   function detectCompany(text){for(const n of ["Alphabet","Arval","Athlon","Ayvens","DirectLease","J&T","Leasys","MHC Mobility","Multilease","Pon Center Lease","ProLease","Volkswagen Pon Financial Services","WagenPlan","Zuidlease"]){if(text.toLowerCase().includes(n.toLowerCase()))return n}return "Onbekende leasemaatschappij"}
-  async function extractPdf(selected){const data=await selected.arrayBuffer();const pdf=await pdfjsLib.getDocument({data}).promise;const pages=[];for(let p=1;p<=pdf.numPages;p++){progress(true,Math.round(p/pdf.numPages*75),`Pagina ${p} van ${pdf.numPages} uitlezen...`);const page=await pdf.getPage(p);const content=await page.getTextContent();const items=content.items.map(i=>({text:i.str.trim(),x:i.transform[4],y:i.transform[5],w:i.width})).filter(i=>i.text);pages.push({items,text:items.map(i=>i.text).join(" ")})}return pages}
+  async function extractPdf(selected){
+    const data=await selected.arrayBuffer();
+    const pdf=await pdfjsLib.getDocument({data}).promise;
+    const pages=[];
+    for(let p=1;p<=pdf.numPages;p++){
+      progress(true,Math.round(p/pdf.numPages*70),`Pagina ${p} van ${pdf.numPages} uitlezen...`);
+      const page=await pdf.getPage(p);
+      const content=await page.getTextContent();
+      let items=content.items.map(i=>({text:i.str.trim(),x:i.transform[4],y:i.transform[5],w:i.width})).filter(i=>i.text);
+      let text=items.map(i=>i.text).join(" ");
+      if(text.replace(/\s/g,"").length<40&&window.Tesseract){
+        progress(true,Math.round((p-.5)/pdf.numPages*70),`Pagina ${p} OCR uitvoeren...`);
+        const viewport=page.getViewport({scale:2});
+        const canvas=document.createElement("canvas");
+        canvas.width=Math.ceil(viewport.width);canvas.height=Math.ceil(viewport.height);
+        await page.render({canvasContext:canvas.getContext("2d"),viewport}).promise;
+        const result=await window.Tesseract.recognize(canvas,"nld+eng",{logger:m=>{if(m.status==="recognizing text")progress(true,Math.round(((p-1)+m.progress)/pdf.numPages*70),`Pagina ${p} OCR ${Math.round(m.progress*100)}%`)}});
+        text=result.data.text||"";
+        items=text.split(/\r?\n/).filter(Boolean).map((line,index)=>({text:line.trim(),x:0,y:10000-index*12,w:line.length}));
+      }
+      pages.push({items,text});
+    }
+    return pages
+  }
   function buildLines(items){const sorted=[...items].sort((a,b)=>Math.abs(b.y-a.y)>3?b.y-a.y:a.x-b.x);const lines=[];for(const item of sorted){let line=lines.find(l=>Math.abs(l.y-item.y)<=3);if(!line){line={y:item.y,items:[]};lines.push(line)}line.items.push(item)}return lines.sort((a,b)=>b.y-a.y).map(l=>l.items.sort((a,b)=>a.x-b.x).map(i=>i.text))}
   function parseRange(token){const s=cleanToken(token).replace(/[–—]/g,"-");let m=s.match(/^(\d{1,6})\s*-\s*(\d{1,6})$/);if(m)return{min:+m[1],max:+m[2]};m=s.match(/[≤<]\s*([\d.]+)/);if(m){const n=integer(m[1]);return{min:0,max:n}}m=s.match(/^([\d.]+)\s*[≥>]$/);if(m){const n=integer(m[1]);return{min:n,max:n+2}}const n=integer(s);return Number.isFinite(n)?{min:n,max:n}:null}
-  function parseMatrix(pages){const allText=pages.map(p=>p.text).join(" ");const company=detectCompany(allText);const candidates=[];
-    for(const page of pages){const lines=buildLines(page.items);for(let i=0;i<lines.length;i++){const line=lines[i].join(" ");if(!/looptijd|months|jaarkm|kilometers|annual mileage/i.test(line))continue;const headers=[];for(const t of lines[i]){const r=parseRange(t);if(r&&r.min>=6&&r.max<=84)headers.push(r)}if(headers.length<3)continue;for(let j=i+1;j<Math.min(lines.length,i+45);j++){const toks=lines[j].flatMap(t=>t.split(/\s+/)).filter(Boolean);const first=parseRange(toks[0]);if(!first)continue;let mileageRange=null, priceTokens=[];
-          if(first.max>=1000){mileageRange=first;priceTokens=toks.slice(1)}else continue;
-          const prices=priceTokens.map(num).filter(validPrice);if(prices.length>=2){prices.slice(0,headers.length).forEach((price,k)=>candidates.push({termMin:headers[k].min,termMax:headers[k].max,mileageMin:mileageRange.min,mileageMax:mileageRange.max,price,kind:"auto"}))}
-        }}
+  function priceNumbers(text){
+    const source=String(text).replace(/€\s*/g,"");
+    const tokenRe=/(?:\d{1,3}(?:\.\d{3})+,\d{2}|\d{1,3}(?:,\d{3})+\.\d{2}|\d{1,3}[.,]\d{2}|\d{1,3}\.\d{3}|\d{3,4})(?!\d)/g;
+    const matches=source.match(tokenRe)||[];
+    return matches.map(v=>num(v)).filter(validPrice)
+  }
+  function integerTokens(text,min,max){
+    const found=[];
+    for(const m of String(text).matchAll(/(?:^|\s)(\d{1,6}(?:\.\d{3})*)(?=\s|$)/g)){
+      const value=integer(m[1]);
+      if(Number.isFinite(value)&&value>=min&&value<=max)found.push(value)
     }
-    // Alternate orientation: each row starts with a term and the columns are annual mileages.
-    for(const page of pages){const lines=buildLines(page.items);for(let i=0;i<lines.length;i++){const toks=lines[i].flatMap(t=>t.split(/\s+/)).filter(Boolean);const mileageHeaders=toks.map(parseRange).filter(r=>r&&r.min>=5000&&r.max<=300000);if(mileageHeaders.length<3)continue;for(let j=i+1;j<Math.min(lines.length,i+35);j++){const row=lines[j].flatMap(t=>t.split(/\s+/)).filter(Boolean);const tr=parseRange(row[0]);if(!tr||tr.min<6||tr.max>84)continue;const prices=row.slice(1).map(num).filter(validPrice);if(prices.length>=2)prices.slice(0,mileageHeaders.length).forEach((price,k)=>candidates.push({termMin:tr.min,termMax:tr.max,mileageMin:mileageHeaders[k].min,mileageMax:mileageHeaders[k].max,price,kind:"auto"}))}}
+    return found
+  }
+  function uniqueNumbers(values){return values.filter((v,i,a)=>a.indexOf(v)===i)}
+  function pushRow(candidates,terms,mileageRange,prices){
+    prices.slice(0,terms.length).forEach((price,i)=>candidates.push({termMin:terms[i].min,termMax:terms[i].max,mileageMin:mileageRange.min,mileageMax:mileageRange.max,price,kind:"auto"}))
+  }
+  function addRows(target,termRanges,mileageRanges,values){
+    const count=Math.min(values.length,termRanges.length*mileageRanges.length);
+    for(let i=0;i<count;i++){
+      const mIndex=Math.floor(i/termRanges.length),tIndex=i%termRanges.length;
+      const t=termRanges[tIndex],m=mileageRanges[mIndex];
+      target.push({termMin:t.min,termMax:t.max,mileageMin:m.min,mileageMax:m.max,price:values[i],kind:"auto"})
     }
-    const unique=new Map();for(const r of candidates){const key=[r.termMin,r.termMax,r.mileageMin,r.mileageMax].join("|");if(!unique.has(key))unique.set(key,r)}
-    return{rows:[...unique.values()],company};
+  }
+  function parseHorizontalTerms(text,candidates){
+    const markers=[/Looptijd\s*\/\s*kilometrage/i,/Prijzen\s+excl\.?\s+brandstof/i,/Looptijd\s+Km\s*\/\s*jr/i,/Flex\s*&\s*Clear\s+Matrix/i];
+    let start=-1;
+    for(const re of markers){const m=re.exec(text);if(m&&m.index>start)start=m.index}
+    if(start<0)return;
+    let section=text.slice(start);
+    const stop=section.search(/Prijzen\s+incl\.?\s+brandstof|Bedragen\s+in\s+de\s+matrix|\*\s*Het\s+tarief|pagina\s+\d+/i);
+    if(stop>0)section=section.slice(0,stop);
+    const firstMileage=section.search(/(?:≤\s*)?\d{4,6}(?:\s*-\s*\d{4,6})?\s+(?=(?:€\s*)?\d)/);
+    if(firstMileage<0)return;
+    const header=section.slice(0,firstMileage);
+    let termRanges=[];
+    const ranged=[...header.matchAll(/\b(\d{1,2})\s*[-–]\s*(\d{1,2})\b/g)].map(m=>({min:+m[1],max:+m[2]}));
+    if(ranged.length>=2)termRanges=ranged;
+    else termRanges=[...header.matchAll(/\b(\d{1,2})\s*(?:mnd|≥)?\b/gi)].map(m=>+m[1]).filter(n=>n>=6&&n<=84).filter((n,i,a)=>a.indexOf(n)===i).map(n=>({min:n,max:n}));
+    if(termRanges.length<2)return;
+    const body=section.slice(firstMileage);
+    const rowRe=/(?:^|\s)(?:≤\s*)?(\d{4,6})(?:\s*[-–]\s*(\d{4,6}))?\s+([\s\S]*?)(?=(?:\s+(?:≤\s*)?\d{4,6}(?:\s*[-–]\s*\d{4,6})?\s+(?=(?:€\s*)?\d))|$)/g;
+    let match;
+    while((match=rowRe.exec(body))){
+      const min=+match[1],max=match[2]?+match[2]:min;
+      const prices=priceNumbers(match[3]).slice(0,termRanges.length);
+      prices.forEach((price,i)=>candidates.push({termMin:termRanges[i].min,termMax:termRanges[i].max,mileageMin:min,mileageMax:max,price,kind:"auto"}))
+    }
+  }
+  function parseAyvensRotated(text,candidates){
+    const marker=/Annual\s+mileage\s+months/i.exec(text);if(!marker)return;
+    const section=text.slice(marker.index);
+    const firstTerm=section.search(/\b\d{1,2}\s*[-–]\s*\d{1,2}\s+(?=\d)/);if(firstTerm<0)return;
+    const header=section.slice(0,firstTerm);
+    const mileRanges=[...header.matchAll(/\b(\d{4,6})\s*[-–]\s*(\d{4,6})\b/g)].map(m=>({min:+m[1],max:+m[2]}));
+    if(mileRanges.length<2)return;
+    const body=section.slice(firstTerm);
+    const rowRe=/\b(\d{1,2})\s*[-–]\s*(\d{1,2})\s+([\s\S]*?)(?=\s+\d{1,2}\s*[-–]\s*\d{1,2}\s+|All\s+amounts|Ayvens|$)/g;
+    let m;while((m=rowRe.exec(body))){const prices=priceNumbers(m[3]).slice(0,mileRanges.length);prices.forEach((price,i)=>candidates.push({termMin:+m[1],termMax:+m[2],mileageMin:mileRanges[i].min,mileageMax:mileRanges[i].max,price,kind:"auto"}))}
+  }
+  function parseFromLines(pages,candidates){
+    for(const page of pages){
+      const lines=buildLines(page.items);
+      for(let i=0;i<lines.length;i++){
+        const joined=lines[i].join(" ");
+        if(!/looptijd|months|jaarkm|kilometers|annual mileage|km\s*\/\s*jr|prijzen excl/i.test(joined))continue;
+        const nearby=lines.slice(i,Math.min(i+3,lines.length)).flatMap(x=>x);
+        const terms=nearby.map(parseRange).filter(r=>r&&r.min>=6&&r.max<=84);
+        if(terms.length<2)continue;
+        for(let j=i+1;j<Math.min(lines.length,i+80);j++){
+          const rowText=lines[j].join(" ");
+          const mm=rowText.match(/(?:≤\s*)?(\d{4,6})(?:\s*[-–]\s*(\d{4,6}))?/);
+          if(!mm)continue;
+          const prices=priceNumbers(rowText.slice(mm.index+mm[0].length)).slice(0,terms.length);
+          prices.forEach((price,k)=>candidates.push({termMin:terms[k].min,termMax:terms[k].max,mileageMin:+mm[1],mileageMax:mm[2]?+mm[2]:+mm[1],price,kind:"auto"}))
+        }
+      }
+    }
+  }
+  function parseStandardHorizontal(text,candidates){
+    const markers=[
+      /matrix\s+prijs\s+per\s+maand\s+excl\.?\s+btw\s+jaarkm\.?\s+looptijd/i,
+      /Matrix\s+calculatie\s*-?\s*leaseprijs[^\n]{0,120}?Kilometers\s+Looptijd/i,
+      /Kilometers\s+p\/?j\s+12/i,
+      /Prijzen\s+excl\.?\s+brandstof/i,
+      /Looptijd\s+Km\s*\/\s*jr/i
+    ];
+    for(const marker of markers){
+      const hit=marker.exec(text);if(!hit)continue;
+      let section=text.slice(hit.index);
+      const stop=section.search(/Prijzen\s+incl\.?\s+brandstof|Alle\s+genoemde\s+bedragen|Consumentenprijs|Klik\s+hier|Algemene\s+bepalingen/i);
+      if(stop>0)section=section.slice(0,stop);
+      const firstRow=section.search(/(?:^|\s)(?:≤\s*)?\d{4,6}(?:\s*[-–]\s*\d{4,6})?\s+(?=(?:€\s*)?(?:\d{3,4}|\d{1,3}[.,]))/);
+      if(firstRow<0)continue;
+      const header=section.slice(0,firstRow);
+      let termNums=uniqueNumbers(integerTokens(header,6,84));
+      // Remove isolated metadata numbers before the actual table when possible.
+      if(termNums.length>3){const regular=termNums.filter(n=>n%3===0||n%6===0);if(regular.length>=2)termNums=regular}
+      const terms=termNums.map(n=>({min:n,max:n}));
+      if(terms.length<2)continue;
+      const body=section.slice(firstRow);
+      const rowStart=/(?:^|\s)(?:≤\s*)?(\d{4,6})(?:\s*[-–]\s*(\d{4,6}))?\s+/g;
+      const starts=[...body.matchAll(rowStart)];
+      for(let i=0;i<starts.length;i++){
+        const m=starts[i],end=i+1<starts.length?starts[i+1].index:body.length;
+        const prices=priceNumbers(body.slice(m.index+m[0].length,end));
+        if(prices.length<2)continue;
+        pushRow(candidates,terms,{min:+m[1],max:m[2]?+m[2]:+m[1]},prices)
+      }
+    }
+  }
+  function parseTransposedMatrix(text,candidates){
+    const markers=[/Looptijd\s*\/\s*jaarkm/i,/MATRIX\s+BIJ\s+OFFERTE[\s\S]{0,100}?Looptijd\s+Jaarkilometrage/i];
+    for(const marker of markers){
+      const hit=marker.exec(text);if(!hit)continue;
+      let section=text.slice(hit.index+hit[0].length);
+      const stop=section.search(/Genoemde\s+bedragen|De\s+in\s+de\s+matrix|Alle\s+bedragen/i);if(stop>0)section=section.slice(0,stop);
+      const firstTerm=section.search(/(?:^|\s)(?:6|12|15|18|21|24|27|30|33|36|39|42|45|48|51|54|57|60|66|72)\s+(?=(?:€\s*)?(?:\d{3,4}|\d{1,3}[.,]))/);
+      if(firstTerm<0)continue;
+      const mileages=uniqueNumbers(integerTokens(section.slice(0,firstTerm),5000,300000));
+      if(mileages.length<2)continue;
+      const body=section.slice(firstTerm);
+      const termStart=/(?:^|\s)(6|12|15|18|21|24|27|30|33|36|39|42|45|48|51|54|57|60|66|72)\s+(?=(?:€\s*)?(?:\d{3,4}|\d{1,3}[.,]))/g;
+      const starts=[...body.matchAll(termStart)];
+      for(let i=0;i<starts.length;i++){
+        const m=starts[i],end=i+1<starts.length?starts[i+1].index:body.length,prices=priceNumbers(body.slice(m.index+m[0].length,end));
+        prices.slice(0,mileages.length).forEach((price,k)=>candidates.push({termMin:+m[1],termMax:+m[1],mileageMin:mileages[k],mileageMax:mileages[k],price,kind:"auto"}))
+      }
+    }
+  }
+  function parseAlphabet(text,candidates){
+    if(!/Alphabet|BMW\s+Financial\s+Services/i.test(text))return;
+    const marker=/Looptijd\s+Jaarkm/i;
+    for(const match of text.matchAll(new RegExp(marker.source,"gi"))){
+      let section=text.slice(match.index+match[0].length);
+      const stop=section.search(/Blad\s+\d+\/\d+|T040013R/i);if(stop>0)section=section.slice(0,stop);
+      const firstTerm=section.search(/(?:^|\s)(24|30|36|42|48|54|60)\s+Totaal\s+binnen\s+raster/i);if(firstTerm<0)continue;
+      const mileages=uniqueNumbers(integerTokens(section.slice(0,firstTerm),5000,300000));if(mileages.length<2)continue;
+      const body=section.slice(firstTerm);
+      const blockRe=/(24|30|36|42|48|54|60)\s+Totaal\s+binnen\s+raster[\s\S]*?Leasetarief\s+excl\.?\s+btw\s+([\s\S]*?)(?=\s+(?:24|30|36|42|48|54|60)\s+Totaal\s+binnen\s+raster|$)/gi;
+      let b;while((b=blockRe.exec(body))){const prices=priceNumbers(b[2]);prices.slice(0,mileages.length).forEach((price,k)=>candidates.push({termMin:+b[1],termMax:+b[1],mileageMin:mileages[k],mileageMax:mileages[k],price,kind:"auto"}))}
+    }
+  }
+  function parseAyvensRows(text,candidates){
+    const marker=/(?:Annual\s+mileage\s+months|months\s+5000\s*[-–]\s*9999)/i.exec(text);if(!marker)return;
+    const section=text.slice(marker.index);
+    const firstTerm=section.search(/(?:^|\s)(\d{1,2})\s*[-–]\s*(\d{1,2})\s+(?=\d)/);if(firstTerm<0)return;
+    const header=section.slice(0,firstTerm);
+    const miles=[...header.matchAll(/(\d{4,6})\s*[-–]\s*(\d{4,6})/g)].map(m=>({min:+m[1],max:+m[2]}));if(miles.length<2)return;
+    const body=section.slice(firstTerm),rowStart=/(?:^|\s)(\d{1,2})\s*[-–]\s*(\d{1,2})\s+/g,starts=[...body.matchAll(rowStart)];
+    for(let i=0;i<starts.length;i++){const m=starts[i],end=i+1<starts.length?starts[i+1].index:body.length,prices=priceNumbers(body.slice(m.index+m[0].length,end));prices.slice(0,miles.length).forEach((price,k)=>candidates.push({termMin:+m[1],termMax:+m[2],mileageMin:miles[k].min,mileageMax:miles[k].max,price,kind:"auto"}))}
+  }
+  function parseSpatialTables(pages,candidates){
+    for(const page of pages){
+      const lines=buildLines(page.items);
+      for(let i=0;i<lines.length;i++){
+        const header=lines.slice(i,Math.min(i+3,lines.length)).flat().join(" ");
+        if(!/Looptijd|Jaarkm|Kilometers|Km\s*\/\s*jr|matrix\s+prijs/i.test(header))continue;
+        let termNums=uniqueNumbers(integerTokens(header,6,84));
+        if(termNums.length<2)continue;
+        const terms=termNums.map(n=>({min:n,max:n}));
+        for(let j=i+1;j<Math.min(lines.length,i+100);j++){
+          const row=lines[j].join(" "),mm=row.match(/(?:^|\s)(\d{4,6})(?:\s*[-–]\s*(\d{4,6}))?/);if(!mm)continue;
+          const prices=priceNumbers(row.slice(mm.index+mm[0].length));if(prices.length<2)continue;
+          pushRow(candidates,terms,{min:+mm[1],max:mm[2]?+mm[2]:+mm[1]},prices)
+        }
+      }
+    }
+  }
+  function parserText(value){return String(value||"").replace(/\u00a0/g," ").replace(/[–—−]/g,"-").replace(/\s+/g," ").trim()}
+  function parserMileage(value){return integer(String(value).replace(/\bKm\b/gi,"").trim())}
+  function parserAddHorizontal(candidates,terms,body,rowPattern){
+    const starts=[...body.matchAll(rowPattern)];
+    for(let i=0;i<starts.length;i++){
+      const m=starts[i],end=i+1<starts.length?starts[i+1].index:body.length,mileage=parserMileage(m[1]);
+      if(!Number.isFinite(mileage)||mileage<1000)continue;
+      priceNumbers(body.slice(m.index+m[0].length,end)).slice(0,terms.length).forEach((price,k)=>candidates.push({termMin:terms[k],termMax:terms[k],mileageMin:mileage,mileageMax:mileage,price,kind:"auto"}))
+    }
+  }
+  function parseArvalExtra(pages,candidates){
+    const text=parserText(pages.map(p=>p.text).join(" ")),hit=/matrix\s+prijs\s+per\s+maand\s+excl\.?\s+btw\s+jaarkm\.?\s+looptijd/i.exec(text);if(!hit)return;
+    let section=text.slice(hit.index+hit[0].length),first=section.search(/\b10[.]?000\b/);if(first<0)return;
+    const terms=uniqueNumbers(integerTokens(section.slice(0,first),6,84));if(terms.length<2)return;
+    section=section.slice(first);const stop=section.search(/Arval\s+besteedt|Deze\s+offerte/i);if(stop>0)section=section.slice(0,stop);
+    parserAddHorizontal(candidates,terms,section,/(?:^|\s)(\d{2}[.]?\d{3})\s+/g)
+  }
+  function parseLeasysExtra(pages,candidates){
+    const text=parserText(pages.map(p=>p.text).join(" ")),hit=/Kilometers\s+p\/?j\s+Looptijd/i.exec(text)||/Looptijd\s+Kilometers\s+p\/?j/i.exec(text);if(!hit)return;
+    let section=text.slice(hit.index+hit[0].length),first=section.search(/\b5[.]?000\s*Km\b/i);if(first<0)return;
+    const terms=uniqueNumbers(integerTokens(section.slice(0,first),6,84));if(terms.length<2)return;
+    section=section.slice(first);const stop=section.search(/Alle\s+genoemde\s+bedragen/i);if(stop>0)section=section.slice(0,stop);
+    parserAddHorizontal(candidates,terms,section,/(?:^|\s)(\d{1,2}[.]?\d{3})\s*Km\s+/gi)
+  }
+  function parseJTExtra(pages,candidates){
+    const text=parserText(pages.map(p=>p.text).join(" ")),hit=/Matrix\s+calculatie\s*-\s*leaseprijs\s+per\s+maand\s+excl\.?\s+brandstof\s*-\s*excl\.?\s+BTW/i.exec(text);if(!hit)return;
+    let section=text.slice(hit.index+hit[0].length),table=/Looptijd\s+Jaarkm/i.exec(section);if(!table)return;section=section.slice(table.index+table[0].length);
+    const run=/10[.]?000\s+15[.]?000\s+20[.]?000\s+25[.]?000\s+30[.]?000\s+35[.]?000\s+40[.]?000\s+45[.]?000\s+50[.]?000\s+55[.]?000\s+60[.]?000/i.exec(section);if(!run)return;
+    const terms=uniqueNumbers(integerTokens(section.slice(0,run.index),6,84)),miles=(run[0].match(/\d{2}[.]?\d{3}/g)||[]).map(parserMileage),values=priceNumbers(section.slice(run.index+run[0].length));if(terms.length<2||miles.length<2)return;
+    let offset=0;for(let ti=0;ti<terms.length;ti++){let count=Math.min(miles.length,values.length-offset);if(count<1)break;for(let k=0;k<count;k++)candidates.push({termMin:terms[ti],termMax:terms[ti],mileageMin:miles[k],mileageMax:miles[k],price:values[offset+k],kind:"auto"});offset+=count}
+  }
+  function parseAlphabetExtra(pages,candidates){
+    if(!pages.some(page=>/Alphabet|BMW\s+Financial\s+Services/i.test(page.text)))return;
+    const alphabetRows=new Map();
+    for(const page of pages){
+      const lines=buildLines(page.items);
+      let mileages=[];
+      let currentTerm=null;
+      for(let i=0;i<lines.length;i++){
+        const tokens=lines[i].map(t=>String(t).trim()).filter(Boolean);
+        const line=tokens.join(" ").replace(/[–—−]/g,"-");
+        if(/Jaarkm/i.test(line)){
+          const jaarkmIndex=tokens.findIndex(t=>/Jaarkm/i.test(t));
+          const headerText=tokens.slice(Math.max(0,jaarkmIndex+1)).join(" ");
+          mileages=uniqueNumbers(integerTokens(headerText,10000,80000)).filter(v=>v%5000===0);
+          if(!mileages.length){
+            mileages=uniqueNumbers(integerTokens(line,10000,80000)).filter(v=>v%5000===0)
+          }
+          currentTerm=null;
+          continue
+        }
+        if(!mileages.length)continue;
+        const termMatch=line.match(/^\s*(24|30|36|42|48|54|60)\b/);
+        if(termMatch)currentTerm=+termMatch[1];
+        if(!currentTerm||!/Leasetarief\s+excl\.?\s+btw/i.test(line))continue;
+        const leasePart=line.split(/Leasetarief\s+excl\.?\s+btw/i)[1]||"";
+        const prices=priceNumbers(leasePart).slice(0,mileages.length);
+        prices.forEach((price,index)=>{
+          const mileage=mileages[index];
+          if(!Number.isFinite(mileage)||!validPrice(price))return;
+          const row={termMin:currentTerm,termMax:currentTerm,mileageMin:mileage,mileageMax:mileage,price,kind:"alphabet"};
+          alphabetRows.set(`${currentTerm}|${mileage}`,row)
+        })
+      }
+    }
+    alphabetRows.forEach(row=>candidates.push(row))
+  }
+  function parseMatrix(pages){
+    const allText=pages.map(p=>p.text).join(" ").replace(/\u00a0/g," ").replace(/[–—]/g,"-").replace(/\s+/g," ");
+    const company=detectCompany(allText),candidates=[];
+    parseAlphabetExtra(pages,candidates);
+    parseArvalExtra(pages,candidates);
+    parseJTExtra(pages,candidates);
+    parseLeasysExtra(pages,candidates);
+    parseAyvensRotated(allText,candidates);
+    parseHorizontalTerms(allText,candidates);
+    parseFromLines(pages,candidates);
+    parseStandardHorizontal(allText,candidates);
+    parseTransposedMatrix(allText,candidates);
+    parseAlphabet(allText,candidates);
+    parseAyvensRows(allText,candidates);
+    parseSpatialTables(pages,candidates);
+    const unique=new Map();
+    const alphabetDocument=/Alphabet|BMW\s+Financial\s+Services/i.test(allText);
+    for(const r of candidates){
+      if(!validPrice(r.price))continue;
+      const key=[r.termMin,r.termMax,r.mileageMin,r.mileageMax].join("|");
+      if(alphabetDocument&&r.kind!=="alphabet"&&unique.has(key))continue;
+      if(!unique.has(key)||r.kind==="alphabet")unique.set(key,r)
+    }
+    return{rows:[...unique.values()],company}
   }
   function renderMatrix(){if(!matrix.length)return;const terms=[...new Map(matrix.map(r=>[`${r.termMin}-${r.termMax}`,{min:r.termMin,max:r.termMax}])).values()].sort((a,b)=>a.min-b.min);const miles=[...new Map(matrix.map(r=>[`${r.mileageMin}-${r.mileageMax}`,{min:r.mileageMin,max:r.mileageMax}])).values()].sort((a,b)=>a.min-b.min);$("matrixHead").innerHTML=`<tr><th>Jaarkilometrage</th>${terms.map(t=>`<th>${t.min===t.max?t.min:`${t.min}-${t.max}`} mnd</th>`).join("")}</tr>`;$("matrixBody").innerHTML=miles.map(m=>`<tr><td>${m.min===m.max?m.min.toLocaleString("nl-NL"):`${m.min.toLocaleString("nl-NL")}-${m.max.toLocaleString("nl-NL")}`}</td>${terms.map(t=>{const r=matrix.find(x=>x.termMin===t.min&&x.termMax===t.max&&x.mileageMin===m.min&&x.mileageMax===m.max);return `<td data-term="${t.min}-${t.max}" data-mile="${m.min}-${m.max}">${r?money.format(r.price):""}</td>`}).join("")}</tr>`).join("");$("matrixSection").classList.add("show");}
   function axisValues(field){return [...new Set(matrix.map(r=>r[field]))].filter(Number.isFinite).sort((a,b)=>a-b)}
