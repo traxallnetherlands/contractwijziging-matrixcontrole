@@ -328,11 +328,31 @@
     parserAddHorizontal(candidates,terms,section,/(?:^|\s)(\d{1,2}[.]?\d{3})\s*Km\s+/gi)
   }
   function parseJTExtra(pages,candidates){
-    const text=parserText(pages.map(p=>p.text).join(" ")),hit=/Matrix\s+calculatie\s*-\s*leaseprijs\s+per\s+maand\s+excl\.?\s+brandstof\s*-\s*excl\.?\s+BTW/i.exec(text);if(!hit)return;
-    let section=text.slice(hit.index+hit[0].length),table=/Looptijd\s+Jaarkm/i.exec(section);if(!table)return;section=section.slice(table.index+table[0].length);
-    const run=/10[.]?000\s+15[.]?000\s+20[.]?000\s+25[.]?000\s+30[.]?000\s+35[.]?000\s+40[.]?000\s+45[.]?000\s+50[.]?000\s+55[.]?000\s+60[.]?000/i.exec(section);if(!run)return;
-    const terms=uniqueNumbers(integerTokens(section.slice(0,run.index),6,84)),miles=(run[0].match(/\d{2}[.]?\d{3}/g)||[]).map(parserMileage),values=priceNumbers(section.slice(run.index+run[0].length));if(terms.length<2||miles.length<2)return;
-    let offset=0;for(let ti=0;ti<terms.length;ti++){let count=Math.min(miles.length,values.length-offset);if(count<1)break;for(let k=0;k<count;k++)candidates.push({termMin:terms[ti],termMax:terms[ti],mileageMin:miles[k],mileageMax:miles[k],price:values[offset+k],kind:"auto"});offset+=count}
+    if(!pages.some(page=>/J&T|jentautolease|Matrix\s+calculatie\s*-\s*leaseprijs/i.test(page.text)))return;
+    for(const page of pages){
+      if(!/Matrix\s+calculatie\s*-\s*leaseprijs/i.test(page.text))continue;
+      const items=page.items.map(item=>({...item,text:String(item.text||"").trim()})).filter(item=>item.text);
+      const jaarkm=items.find(item=>/^Jaarkm$/i.test(item.text));
+      if(!jaarkm)continue;
+      const termHeaders=items
+        .filter(item=>Math.abs(item.y-jaarkm.y)<=4&&/^(6|12|18|24|30|36|42|48|54|60)$/.test(item.text))
+        .map(item=>({term:+item.text,x:item.x,right:item.x+(Number(item.w)||0)}))
+        .sort((a,b)=>a.right-b.right);
+      if(termHeaders.length<2)continue;
+      const mileageItems=items
+        .map(item=>({item,mileage:integer(item.text)}))
+        .filter(entry=>Number.isFinite(entry.mileage)&&entry.mileage>=10000&&entry.mileage<=60000&&entry.mileage%5000===0&&entry.item.x<Math.min(...termHeaders.map(h=>h.x))-15)
+        .sort((a,b)=>b.item.y-a.item.y);
+      for(const entry of mileageItems){
+        const rowPrices=items.filter(item=>Math.abs(item.y-entry.item.y)<=4&&validPrice(num(item.text))&&item.x>entry.item.x+20);
+        for(const priceItem of rowPrices){
+          const priceRight=priceItem.x+(Number(priceItem.w)||0);
+          const nearest=termHeaders.reduce((best,header)=>Math.abs(header.right-priceRight)<Math.abs(best.right-priceRight)?header:best,termHeaders[0]);
+          if(Math.abs(nearest.right-priceRight)>12)continue;
+          candidates.push({termMin:nearest.term,termMax:nearest.term,mileageMin:entry.mileage,mileageMax:entry.mileage,price:num(priceItem.text),kind:"jt"})
+        }
+      }
+    }
   }
   function parseAlphabetExtra(pages,candidates){
     if(!pages.some(page=>/Alphabet|BMW\s+Financial\s+Services/i.test(page.text)))return;
@@ -387,11 +407,23 @@
     parseSpatialTables(pages,candidates);
     const unique=new Map();
     const alphabetDocument=/Alphabet|BMW\s+Financial\s+Services/i.test(allText);
-    for(const r of candidates){
+    const jtDocument=/J&T|jentautolease|Matrix\s+calculatie\s*-\s*leaseprijs/i.test(allText);
+    const directLeaseDocument=/DirectLease|Directlease/i.test(allText);
+    let usableCandidates=jtDocument&&candidates.some(r=>r.kind==="jt")?candidates.filter(r=>r.kind==="jt"):candidates;
+    if(directLeaseDocument){
+      const allowedTerms=new Set([24,36,48,60]);
+      usableCandidates=usableCandidates.filter(r=>
+        allowedTerms.has(r.termMin)&&r.termMin===r.termMax&&
+        r.mileageMin===r.mileageMax&&
+        r.mileageMin>=10000&&r.mileageMin<=60000&&
+        r.mileageMin%5000===0
+      );
+    }
+    for(const r of usableCandidates){
       if(!validPrice(r.price))continue;
       const key=[r.termMin,r.termMax,r.mileageMin,r.mileageMax].join("|");
       if(alphabetDocument&&r.kind!=="alphabet"&&unique.has(key))continue;
-      if(!unique.has(key)||r.kind==="alphabet")unique.set(key,r)
+      if(!unique.has(key)||r.kind==="alphabet"||r.kind==="jt")unique.set(key,r)
     }
     return{rows:[...unique.values()],company}
   }
