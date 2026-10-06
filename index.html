@@ -26,11 +26,14 @@
     .table-wrapper{max-height:520px;overflow:auto;border:1px solid var(--line);border-radius:8px}table{width:100%;border-collapse:collapse;font-size:13px}th{position:sticky;top:0;z-index:1;padding:10px 8px;color:#fff;background:var(--blue);text-align:center}td{padding:7px;border:1px solid #e1e5ec;text-align:right;white-space:nowrap}td:first-child{text-align:center;font-weight:bold;background:#f5f7fa}td.selected{background:#fff0c7!important;box-shadow:inset 0 0 0 2px var(--orange)}td.old-selection::after{content:" OUD";color:#765000;font-size:10px;font-weight:bold}td.new-selection::after{content:" NIEUW";color:#0d6745;font-size:10px;font-weight:bold}
     .manual{margin-top:14px;padding:14px;border:1px solid var(--line);border-radius:8px;background:var(--soft)}.manual textarea{width:100%;min-height:110px;padding:10px;border:1px solid var(--line);border-radius:6px;font:13px/1.5 Consolas,monospace;resize:vertical}
     footer{color:#fffc;text-align:center;font-size:12px}@media(max-width:1100px){.work-grid{grid-template-columns:1fr}.alignment-spacer{display:none}.manual-matrix-grid{grid-template-columns:1fr;height:auto}.manual-matrix-grid .source-card,.contract-grid,.contract-grid .contract-card,.compare-stack{height:auto}.dropzone{height:220px}}@media(max-width:650px){body{padding:15px 10px}.brand{grid-template-columns:1fr;justify-items:center}.brand-spacer{display:none}.field-grid,.cards,.contract-grid{grid-template-columns:1fr}.field-grid .wide{grid-column:auto}.section-head{align-items:flex-start;flex-direction:column}}
-  </style>
+  
+.tools-back-link{justify-self:end;color:#213153;text-decoration:none;font-size:14px;font-weight:700;white-space:nowrap}.tools-back-link:hover{text-decoration:underline;color:#18243d}.tools-back-link:focus-visible{outline:2px solid #f59e0b;outline-offset:4px;border-radius:3px}
+@media(max-width:650px){.tools-back-link{justify-self:center;white-space:normal;text-align:center}}
+</style>
 </head>
 <body>
 <div class="wrapper">
-  <section class="box brand"><img src="logo-traxall.png" alt="TraXall"><h1>Contractwijziging Matrixcontrole</h1><div class="brand-spacer"></div></section>
+  <section class="box brand"><img src="logo-traxall.png" alt="TraXall"><h1>Contractwijziging Matrixcontrole</h1><a class="tools-back-link" href="https://traxallnetherlands.github.io/traxalltools/">&lt; Terug naar TraXall Tools</a></section>
   <section class="work-grid">
     <section class="work-card panel">
       <h2>Brondata</h2>
@@ -328,31 +331,11 @@
     parserAddHorizontal(candidates,terms,section,/(?:^|\s)(\d{1,2}[.]?\d{3})\s*Km\s+/gi)
   }
   function parseJTExtra(pages,candidates){
-    if(!pages.some(page=>/J&T|jentautolease|Matrix\s+calculatie\s*-\s*leaseprijs/i.test(page.text)))return;
-    for(const page of pages){
-      if(!/Matrix\s+calculatie\s*-\s*leaseprijs/i.test(page.text))continue;
-      const items=page.items.map(item=>({...item,text:String(item.text||"").trim()})).filter(item=>item.text);
-      const jaarkm=items.find(item=>/^Jaarkm$/i.test(item.text));
-      if(!jaarkm)continue;
-      const termHeaders=items
-        .filter(item=>Math.abs(item.y-jaarkm.y)<=4&&/^(6|12|18|24|30|36|42|48|54|60)$/.test(item.text))
-        .map(item=>({term:+item.text,x:item.x,right:item.x+(Number(item.w)||0)}))
-        .sort((a,b)=>a.right-b.right);
-      if(termHeaders.length<2)continue;
-      const mileageItems=items
-        .map(item=>({item,mileage:integer(item.text)}))
-        .filter(entry=>Number.isFinite(entry.mileage)&&entry.mileage>=10000&&entry.mileage<=60000&&entry.mileage%5000===0&&entry.item.x<Math.min(...termHeaders.map(h=>h.x))-15)
-        .sort((a,b)=>b.item.y-a.item.y);
-      for(const entry of mileageItems){
-        const rowPrices=items.filter(item=>Math.abs(item.y-entry.item.y)<=4&&validPrice(num(item.text))&&item.x>entry.item.x+20);
-        for(const priceItem of rowPrices){
-          const priceRight=priceItem.x+(Number(priceItem.w)||0);
-          const nearest=termHeaders.reduce((best,header)=>Math.abs(header.right-priceRight)<Math.abs(best.right-priceRight)?header:best,termHeaders[0]);
-          if(Math.abs(nearest.right-priceRight)>12)continue;
-          candidates.push({termMin:nearest.term,termMax:nearest.term,mileageMin:entry.mileage,mileageMax:entry.mileage,price:num(priceItem.text),kind:"jt"})
-        }
-      }
-    }
+    const text=parserText(pages.map(p=>p.text).join(" ")),hit=/Matrix\s+calculatie\s*-\s*leaseprijs\s+per\s+maand\s+excl\.?\s+brandstof\s*-\s*excl\.?\s+BTW/i.exec(text);if(!hit)return;
+    let section=text.slice(hit.index+hit[0].length),table=/Looptijd\s+Jaarkm/i.exec(section);if(!table)return;section=section.slice(table.index+table[0].length);
+    const run=/10[.]?000\s+15[.]?000\s+20[.]?000\s+25[.]?000\s+30[.]?000\s+35[.]?000\s+40[.]?000\s+45[.]?000\s+50[.]?000\s+55[.]?000\s+60[.]?000/i.exec(section);if(!run)return;
+    const terms=uniqueNumbers(integerTokens(section.slice(0,run.index),6,84)),miles=(run[0].match(/\d{2}[.]?\d{3}/g)||[]).map(parserMileage),values=priceNumbers(section.slice(run.index+run[0].length));if(terms.length<2||miles.length<2)return;
+    let offset=0;for(let ti=0;ti<terms.length;ti++){let count=Math.min(miles.length,values.length-offset);if(count<1)break;for(let k=0;k<count;k++)candidates.push({termMin:terms[ti],termMax:terms[ti],mileageMin:miles[k],mileageMax:miles[k],price:values[offset+k],kind:"auto"});offset+=count}
   }
   function parseAlphabetExtra(pages,candidates){
     if(!pages.some(page=>/Alphabet|BMW\s+Financial\s+Services/i.test(page.text)))return;
@@ -407,23 +390,11 @@
     parseSpatialTables(pages,candidates);
     const unique=new Map();
     const alphabetDocument=/Alphabet|BMW\s+Financial\s+Services/i.test(allText);
-    const jtDocument=/J&T|jentautolease|Matrix\s+calculatie\s*-\s*leaseprijs/i.test(allText);
-    const directLeaseDocument=/DirectLease|Directlease/i.test(allText);
-    let usableCandidates=jtDocument&&candidates.some(r=>r.kind==="jt")?candidates.filter(r=>r.kind==="jt"):candidates;
-    if(directLeaseDocument){
-      const allowedTerms=new Set([24,36,48,60]);
-      usableCandidates=usableCandidates.filter(r=>
-        allowedTerms.has(r.termMin)&&r.termMin===r.termMax&&
-        r.mileageMin===r.mileageMax&&
-        r.mileageMin>=10000&&r.mileageMin<=60000&&
-        r.mileageMin%5000===0
-      );
-    }
-    for(const r of usableCandidates){
+    for(const r of candidates){
       if(!validPrice(r.price))continue;
       const key=[r.termMin,r.termMax,r.mileageMin,r.mileageMax].join("|");
       if(alphabetDocument&&r.kind!=="alphabet"&&unique.has(key))continue;
-      if(!unique.has(key)||r.kind==="alphabet"||r.kind==="jt")unique.set(key,r)
+      if(!unique.has(key)||r.kind==="alphabet")unique.set(key,r)
     }
     return{rows:[...unique.values()],company}
   }
